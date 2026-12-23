@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yiddish Vocabulary Study App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter for English, Frank Ruhl Libre & Noto Sans Hebrew for Yiddish/Hebrew -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        yiddish: ['"Frank Ruhl Libre"', '"Noto Sans Hebrew"', 'serif'],
+                        hebrewSans: ['"Noto Sans Hebrew"', 'sans-serif']
+                    },
+                    colors: {
+                        cream: '#FAF9F6',
+                        sand: '#F2EFE9',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF9F6;
+            color: #1E293B;
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* 3D Flashcard Flip Styles */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+        .yiddish-text {
+            font-family: 'Frank Ruhl Libre', 'Noto Sans Hebrew', serif;
+            direction: rtl;
+            unicode-bidi: isolate;
+        }
+        .yiddish-sans {
+            font-family: 'Noto Sans Hebrew', sans-serif;
+            direction: rtl;
+            unicode-bidi: isolate;
+        }
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+        @keyframes pulse-match {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+        .animate-match {
+            animation: pulse-match 0.35s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header Dashboard -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                        <span class="yiddish-text text-2xl font-bold leading-none mt-1">א</span>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-tight">Yiddish Vocab Lab</h1>
+                        <p class="text-xs text-slate-500">Test Prep &bull; Interactive Study Deck</p>
+                    </div>
+                </div>
+
+                <!-- Overall Progress Stats -->
+                <div class="flex items-center gap-4 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-2">
+                    <div class="flex flex-col">
+                        <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Progress</span>
+                        <div class="flex items-baseline gap-1.5">
+                            <span id="stat-mastered" class="text-base font-bold text-teal-600">0</span>
+                            <span class="text-xs text-slate-400">/</span>
+                            <span id="stat-total" class="text-sm font-semibold text-slate-700">42</span>
+                            <span class="text-xs text-slate-500">mastered</span>
+                        </div>
+                    </div>
+                    <div class="w-24 sm:w-32">
+                        <div class="flex justify-between text-[11px] font-medium text-slate-500 mb-1">
+                            <span id="stat-percent">0%</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                            <div id="stat-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-teal-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex items-center gap-1 sm:gap-2 mt-4 overflow-x-auto pb-1 -mb-1" aria-label="Study Modes">
+                <button onclick="switchTab('flashcards')" id="tab-flashcards" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all bg-indigo-50 text-indigo-700">
+                    <i data-lucide="layers" class="w-4 h-4"></i>
+                    <span>Flashcards</span>
+                </button>
+                <button onclick="switchTab('quiz')" id="tab-quiz" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="help-circle" class="w-4 h-4"></i>
+                    <span>Practice Quiz</span>
+                </button>
+                <button onclick="switchTab('match')" id="tab-match" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="grid-2x2" class="w-4 h-4"></i>
+                    <span>Match Game</span>
+                </button>
+                <button onclick="switchTab('list')" id="tab-list" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span>Word List & Editor</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- ==================== FLASHCARDS VIEW ==================== -->
+        <section id="view-flashcards" class="space-y-6">
+            <!-- Controls Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="fc-filter" onchange="applyFlashcardFilter()" class="text-sm font-medium bg-slate-50 border border-slate-200 text-slate-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="all">All Words</option>
+                        <option value="learning">Still Learning</option>
+                        <option value="mastered">Mastered</option>
+                        <option value="Core Vocabulary">Core Vocabulary</option>
+                        <option value="Hebrew-Yiddish Terms">Hebrew-Yiddish Terms</option>
+                    </select>
+                    <button onclick="toggleDirection('fc')" id="fc-dir-btn" class="inline-flex items-center gap-1.5 text-sm font-medium bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg px-3 py-2 transition">
+                        <i data-lucide="arrow-left-right" class="w-4 h-4 text-indigo-600"></i>
+                        <span id="fc-dir-label">Yiddish → English</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="shuffleFlashcards()" class="inline-flex items-center gap-1.5 text-sm font-medium bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg px-3 py-2 transition">
+                        <i data-lucide="shuffle" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Shuffle</span>
+                    </button>
+                    <span id="fc-counter" class="text-sm font-semibold text-slate-500 px-2">1 / 42</span>
+                </div>
+            </div>
+
+            <!-- Flashcard Stage -->
+            <div id="fc-stage" class="max-w-xl mx-auto">
+                <div id="fc-empty" class="hidden bg-white rounded-3xl border border-slate-200 p-12 text-center shadow-sm">
+                    <div class="w-14 h-14 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="check-circle-2" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800 mb-1">All caught up!</h3>
+                    <p class="text-sm text-slate-500 mb-5">No cards match the current filter.</p>
+                    <button onclick="document.getElementById('fc-filter').value='all'; applyFlashcardFilter();" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition">Show All Words</button>
+                </div>
+
+                <div id="fc-card-wrapper" class="perspective-1000 w-full h-72 sm:h-80 cursor-pointer select-none" onclick="flipCard()">
+                    <div id="fc-card-inner" class="relative w-full h-full transform-style-3d">
+                        <!-- Front Face -->
+                        <div class="absolute inset-0 backface-hidden bg-white rounded-3xl border border-slate-200/90 shadow-md flex flex-col justify-between p-6 sm:p-8 hover:border-indigo-300 transition-colors">
+                            <div class="flex items-center justify-between">
+                                <span id="fc-front-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">Core Vocabulary</span>
+                                <span id="fc-status-badge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">Still Learning</span>
+                            </div>
+                            <div class="flex-1 flex flex-col items-center justify-center text-center my-4">
+                                <div id="fc-front-text" class="text-5xl sm:text-6xl font-bold text-slate-900 yiddish-text leading-relaxed">האפן</div>
+                                <div id="fc-front-sub" class="text-sm text-slate-400 mt-2 hidden"></div>
+                            </div>
+                            <div class="flex items-center justify-center text-xs text-slate-400 gap-1.5">
+                                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                                <span>Click card or press <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-slate-600 font-sans">Space</kbd> to flip</span>
+                            </div>
+                        </div>
+
+                        <!-- Back Face -->
+                        <div class="absolute inset-0 backface-hidden rotate-y-180 bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-3xl shadow-lg flex flex-col justify-between p-6 sm:p-8">
+                            <div class="flex items-center justify-between">
+                                <span id="fc-back-label" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/15 text-white">English Translation</span>
+                                <span id="fc-back-cat" class="text-xs text-indigo-200">Core Vocabulary</span>
+                            </div>
+                            <div class="flex-1 flex flex-col items-center justify-center text-center my-4">
+                                <div id="fc-back-text" class="text-3xl sm:text-4xl font-bold tracking-tight">hope</div>
+                                <div id="fc-back-sub" class="yiddish-sans text-lg text-indigo-200 mt-3 hidden"></div>
+                            </div>
+                            <div class="flex items-center justify-center text-xs text-indigo-200 gap-1.5">
+                                <span>Rate yourself below (1 or 2)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation & Self-Grading Controls -->
+                <div id="fc-actions" class="mt-6 space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="gradeCurrentCard(false)" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-semibold text-sm transition active:scale-[0.98]">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            <span>Still Learning</span>
+                            <kbd class="hidden sm:inline-block ml-1 text-[11px] px-1.5 py-0.5 bg-white/70 rounded border border-amber-200">1</kbd>
+                        </button>
+                        <button onclick="gradeCurrentCard(true)" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-semibold text-sm transition active:scale-[0.98]">
+                            <i data-lucide="check" class="w-4 h-4"></i>
+                            <span>Got It!</span>
+                            <kbd class="hidden sm:inline-block ml-1 text-[11px] px-1.5 py-0.5 bg-white/70 rounded border border-teal-200">2</kbd>
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                        <button onclick="prevCard()" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-medium text-sm shadow-xs transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            <span>Previous</span>
+                        </button>
+                        <button onclick="nextCard()" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-medium text-sm shadow-xs transition">
+                            <span>Next</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== PRACTICE QUIZ VIEW ==================== -->
+        <section id="view-quiz" class="hidden space-y-6 max-w-2xl mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleDirection('quiz')" class="inline-flex items-center gap-1.5 text-sm font-medium bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg px-3 py-2 transition">
+                        <i data-lucide="arrow-left-right" class="w-4 h-4 text-indigo-600"></i>
+                        <span id="quiz-dir-label">Yiddish → English</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="quiz-score-badge" class="text-sm font-semibold text-teal-700 bg-teal-50 px-3 py-1.5 rounded-lg border border-teal-200/70">Score: 0 / 0</span>
+                    <button onclick="startQuiz(false)" class="inline-flex items-center gap-1.5 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-3.5 py-2 transition">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <span>Restart</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Quiz Card -->
+            <div id="quiz-active" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8">
+                <div class="flex items-center justify-between text-xs font-medium text-slate-500 mb-2">
+                    <span id="quiz-progress-text">Question 1 of 10</span>
+                    <span id="quiz-cat-text">Core Vocabulary</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mb-8">
+                    <div id="quiz-progress-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width: 10%"></div>
+                </div>
+
+                <div class="text-center py-6 mb-6 bg-slate-50/70 rounded-2xl border border-slate-100">
+                    <div id="quiz-prompt" class="text-4xl sm:text-5xl font-bold text-slate-900 yiddish-text">האפן</div>
+                    <div id="quiz-prompt-sub" class="text-sm text-slate-400 mt-2 hidden"></div>
+                </div>
+
+                <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Options injected via JS -->
+                </div>
+
+                <div id="quiz-feedback" class="hidden mt-5 p-4 rounded-xl text-sm font-medium flex items-center justify-between">
+                    <span id="quiz-feedback-text"></span>
+                    <button onclick="nextQuizQuestion()" class="px-4 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition">Next →</button>
+                </div>
+            </div>
+
+            <!-- Quiz Summary Card -->
+            <div id="quiz-summary" class="hidden bg-white rounded-3xl border border-slate-200 shadow-sm p-8 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="award" class="w-9 h-9"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-900 mb-1">Quiz Complete!</h2>
+                <p id="quiz-summary-text" class="text-slate-600 mb-6">You scored 8 out of 10 (80%).</p>
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <button id="quiz-retake-missed-btn" onclick="startQuiz(true)" class="hidden px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm rounded-xl transition">Retake Missed Words</button>
+                    <button onclick="startQuiz(false)" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl transition">New Full Quiz</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== MATCH GAME VIEW ==================== -->
+        <section id="view-match" class="hidden space-y-6 max-w-3xl mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                        <i data-lucide="timer" class="w-4 h-4 text-indigo-600"></i>
+                        <span id="match-timer">0:00</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                        <i data-lucide="mouse-pointer-click" class="w-4 h-4 text-teal-600"></i>
+                        <span id="match-moves">0 moves</span>
+                    </div>
+                </div>
+                <button onclick="startMatchGame()" class="inline-flex items-center gap-1.5 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-3.5 py-2 transition">
+                    <i data-lucide="shuffle" class="w-4 h-4"></i>
+                    <span>New Board</span>
+                </button>
+            </div>
+
+            <p class="text-sm text-slate-500 text-center">Click a Yiddish word on the left and its matching English translation on the right.</p>
+
+            <div id="match-board" class="grid grid-cols-2 gap-3 sm:gap-4">
+                <div id="match-col-yiddish" class="flex flex-col gap-3"></div>
+                <div id="match-col-english" class="flex flex-col gap-3"></div>
+            </div>
+
+            <div id="match-complete" class="hidden bg-white rounded-3xl border border-slate-200 p-8 text-center shadow-sm">
+                <div class="w-16 h-16 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="sparkles" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-2xl font-bold text-slate-900 mb-1">Board Cleared!</h3>
+                <p id="match-complete-stats" class="text-slate-600 mb-6">Finished in 0:18 with 6 moves.</p>
+                <button onclick="startMatchGame()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl transition">Play Another Round</button>
+            </div>
+        </section>
+
+        <!-- ==================== WORD LIST & EDITOR VIEW ==================== -->
+        <section id="view-list" class="hidden space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div class="relative flex-1 max-w-md">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="list-search" oninput="renderWordList()" placeholder="Search Yiddish or English..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openBulkModal()" class="inline-flex items-center gap-1.5 text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl px-3.5 py-2 transition">
+                        <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                        <span>Bulk Add</span>
+                    </button>
+                    <button onclick="openWordModal()" class="inline-flex items-center gap-1.5 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-4 py-2 shadow-xs transition">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Add Word / Phrase</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider font-semibold text-slate-500">
+                                <th class="py-3 px-4">Yiddish</th>
+                                <th class="py-3 px-4">English</th>
+                                <th class="py-3 px-4 hidden sm:table-cell">Category</th>
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="word-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Rows injected via JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+                    <span id="list-count-label">Showing 42 words</span>
+                    <button onclick="resetToDefaults()" class="text-rose-600 hover:text-rose-700 font-medium underline underline-offset-2">Reset Defaults</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Add/Edit Word Modal -->
+    <div id="word-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="modal-title" class="text-lg font-bold text-slate-900">Add Word / Phrase</h3>
+                <button onclick="closeWordModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="word-form" onsubmit="saveWordForm(event)" class="space-y-4">
+                <input type="hidden" id="edit-word-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Yiddish (Hebrew Script)</label>
+                    <input type="text" id="input-yiddish" dir="rtl" required placeholder="למשל: האפן" class="w-full px-3.5 py-2.5 text-xl yiddish-text border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">English Translation</label>
+                    <input type="text" id="input-english" required placeholder="e.g., hope" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Note / Transliteration (Optional)</label>
+                    <input type="text" id="input-note" dir="auto" placeholder="e.g., רעפענטענס" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                    <select id="input-category" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                        <option value="Core Vocabulary">Core Vocabulary</option>
+                        <option value="Hebrew-Yiddish Terms">Hebrew-Yiddish Terms</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeWordModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition">Save Word</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bulk Add Modal -->
+    <div id="bulk-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-900">Bulk Add Words / Phrases</h3>
+                <button onclick="closeBulkModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Paste one word or phrase per line using the format: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">Yiddish - English</code></p>
+            <textarea id="bulk-textarea" rows="7" placeholder="שלום עליכם - hello / peace be upon you&#10;גוט מארגן - good morning" class="w-full p-3 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-3"></textarea>
+            <div class="flex items-center justify-between">
+                <select id="bulk-category" class="px-3 py-2 text-xs font-medium border border-slate-300 rounded-lg bg-white">
+                    <option value="Core Vocabulary">Core Vocabulary</option>
+                    <option value="Hebrew-Yiddish Terms">Hebrew-Yiddish Terms</option>
+                </select>
+                <div class="flex gap-2">
+                    <button onclick="closeBulkModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                    <button onclick="processBulkAdd()" class="px-5 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition">Import Words</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Pre-loaded 42-word dataset
+        const DEFAULT_WORDS = [
+            // Core Vocabulary (39 words)
+            { id: 1, yiddish: "האפן", english: "hope", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 2, yiddish: "געגעבן", english: "gave", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 3, yiddish: "מערער", english: "more", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 4, yiddish: "אונטערשייד", english: "difference", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 5, yiddish: "שולדיק", english: "fault", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 6, yiddish: "באהעפטן", english: "connect", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 7, yiddish: "פארבונדן", english: "connected", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 8, yiddish: "גערעכטיקייט", english: "righteous", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 9, yiddish: "דערמאנט", english: "mentioned", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 10, yiddish: "שאפונג", english: "creation", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 11, yiddish: "פריער", english: "before", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 12, yiddish: "שטענדיק", english: "always", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 13, yiddish: "פארשטיין", english: "understand", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 14, yiddish: "שווער", english: "hard", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 15, yiddish: "אריינגעקוקט", english: "looked into", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 16, yiddish: "אנערקענען", english: "recognize", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 17, yiddish: "מוט", english: "(good) mood", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 18, yiddish: "געזען", english: "saw", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 19, yiddish: "דערצויגן", english: "raised children", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 20, yiddish: "פארלאזן", english: "to rely on", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 21, yiddish: "פרעמדן", english: "strange", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 22, yiddish: "אלטער", english: "old", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 23, yiddish: "לאנד", english: "land", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 24, yiddish: "געווארן", english: "became", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 25, yiddish: "גארנישט", english: "nothing", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 26, yiddish: "אנגעהויבן", english: "started", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 27, yiddish: "געקענט", english: "was able to", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 28, yiddish: "פונדעסטוועגן", english: "nevertheless", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 29, yiddish: "ווייזן", english: "show", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 30, yiddish: "פשרות", english: "compromise", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 31, yiddish: "דעמאלט", english: "then", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 32, yiddish: "קראץ", english: "scratch", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 33, yiddish: "שאדן", english: "harm", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 34, yiddish: "אויפוואקסן", english: "grow up", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 35, yiddish: "פינצטער", english: "darkness", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 36, yiddish: "זארגן", english: "worries", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 37, yiddish: "פארגעסט", english: "forgets", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 38, yiddish: "געדענקען", english: "remember", note: "", category: "Core Vocabulary", mastered: false },
+            { id: 39, yiddish: "שטאלץ", english: "pride", note: "", category: "Core Vocabulary", mastered: false },
+            // Hebrew-Yiddish Terms (3 words)
+            { id: 40, yiddish: "תשובה", english: "repentance", note: "רעפענטענס", category: "Hebrew-Yiddish Terms", mastered: false },
+            { id: 41, yiddish: "תפילה", english: "prayer", note: "פרייער", category: "Hebrew-Yiddish Terms", mastered: false },
+            { id: 42, yiddish: "צדקה", english: "charity", note: "טשאריטי", category: "Hebrew-Yiddish Terms", mastered: false }
+        ];
+
+        const STORAGE_KEY = 'yiddish_vocab_lab_v1';
+        let words = [];
+        let activeTab = 'flashcards';
+
+        // Flashcard State
+        let fcDeck = [];
+        let fcIndex = 0;
+        let fcFlipped = false;
+        let fcDirection = 'yi-en'; // or 'en-yi'
+
+        // Quiz State
+        let quizDirection = 'yi-en';
+        let quizQuestions = [];
+        let quizIndex = 0;
+        let quizScore = 0;
+        let quizMissed = [];
+        let quizAnswered = false;
+
+        // Match Game State
+        let matchPairs = [];
+        let selectedYiddish = null;
+        let selectedEnglish = null;
+        let matchedIds = new Set();
+        let matchMoves = 0;
+        let matchSeconds = 0;
+        let matchInterval = null;
+
+        // Initialize App
+        function init() {
+            loadWords();
+            updateStats();
+            applyFlashcardFilter();
+            renderWordList();
+            lucide.createIcons();
+
+            // Keyboard shortcuts for flashcards
+            document.addEventListener('keydown', (e) => {
+                if (activeTab !== 'flashcards') return;
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    flipCard();
+                } else if (e.code === 'ArrowRight') {
+                    nextCard();
+                } else if (e.code === 'ArrowLeft') {
+                    prevCard();
+                } else if (e.key === '1') {
+                    gradeCurrentCard(false);
+                } else if (e.key === '2') {
+                    gradeCurrentCard(true);
+                }
+            });
+        }
+
+        function loadWords() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                words = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(DEFAULT_WORDS));
+            } catch (e) {
+                words = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+            }
+        }
+
+        function saveWords() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(words));
+            updateStats();
+        }
+
+        function updateStats() {
+            const total = words.length;
+            const mastered = words.filter(w => w.mastered).length;
+            const pct = total ? Math.round((mastered / total) * 100) : 0;
+            document.getElementById('stat-mastered').textContent = mastered;
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-percent').textContent = pct + '%';
+            document.getElementById('stat-progress-bar').style.width = pct + '%';
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'success' ? 'bg-teal-600 text-white' : type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-white';
+            toast.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium transition-all duration-300 opacity-0 translate-y-2`;
+            toast.textContent = msg;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2200);
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            ['flashcards', 'quiz', 'match', 'list'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.className = 'nav-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all bg-indigo-50 text-indigo-700';
+                } else {
+                    btn.className = 'nav-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all text-slate-600 hover:bg-slate-100';
+                }
+            });
+            if (tab === 'quiz' && quizQuestions.length === 0) startQuiz(false);
+            if (tab === 'match' && matchPairs.length === 0) startMatchGame();
+            if (tab === 'list') renderWordList();
+            if (tab === 'flashcards') applyFlashcardFilter();
+            lucide.createIcons();
+        }
+
+        function toggleDirection(mode) {
+            if (mode === 'fc') {
+                fcDirection = fcDirection === 'yi-en' ? 'en-yi' : 'yi-en';
+                document.getElementById('fc-dir-label').textContent = fcDirection === 'yi-en' ? 'Yiddish → English' : 'English → Yiddish';
+                fcFlipped = false;
+                renderFlashcard();
+            } else {
+                quizDirection = quizDirection === 'yi-en' ? 'en-yi' : 'yi-en';
+                document.getElementById('quiz-dir-label').textContent = quizDirection === 'yi-en' ? 'Yiddish → English' : 'English → Yiddish';
+                startQuiz(false);
+            }
+        }
+
+        // ==================== FLASHCARDS ====================
+        function applyFlashcardFilter() {
+            const filter = document.getElementById('fc-filter').value;
+            if (filter === 'all') fcDeck = [...words];
+            else if (filter === 'learning') fcDeck = words.filter(w => !w.mastered);
+            else if (filter === 'mastered') fcDeck = words.filter(w => w.mastered);
+            else fcDeck = words.filter(w => w.category === filter);
+
+            if (fcIndex >= fcDeck.length) fcIndex = 0;
+            fcFlipped = false;
+            renderFlashcard();
+        }
+
+        function shuffleFlashcards() {
+            for (let i = fcDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [fcDeck[i], fcDeck[j]] = [fcDeck[j], fcDeck[i]];
+            }
+            fcIndex = 0;
+            fcFlipped = false;
+            renderFlashcard();
+            showToast('Deck shuffled');
+        }
+
+        function renderFlashcard() {
+            const empty = document.getElementById('fc-empty');
+            const wrapper = document.getElementById('fc-card-wrapper');
+            const actions = document.getElementById('fc-actions');
+            const counter = document.getElementById('fc-counter');
+
+            if (fcDeck.length === 0) {
+                empty.classList.remove('hidden');
+                wrapper.classList.add('hidden');
+                actions.classList.add('hidden');
+                counter.textContent = '0 / 0';
+                return;
+            }
+
+            empty.classList.add('hidden');
+            wrapper.classList.remove('hidden');
+            actions.classList.remove('hidden');
+            counter.textContent = `${fcIndex + 1} / ${fcDeck.length}`;
+
+            const card = fcDeck[fcIndex];
+            const inner = document.getElementById('fc-card-inner');
+            inner.classList.toggle('rotate-y-180', fcFlipped);
+
+            document.getElementById('fc-front-badge').textContent = card.category;
+            document.getElementById('fc-back-cat').textContent = card.category;
+
+            const statusBadge = document.getElementById('fc-status-badge');
+            if (card.mastered) {
+                statusBadge.textContent = 'Mastered';
+                statusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-teal-50 text-teal-700';
+            } else {
+                statusBadge.textContent = 'Still Learning';
+                statusBadge.className = 'text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700';
+            }
+
+            const frontText = document.getElementById('fc-front-text');
+            const frontSub = document.getElementById('fc-front-sub');
+            const backText = document.getElementById('fc-back-text');
+            const backSub = document.getElementById('fc-back-sub');
+            const backLabel = document.getElementById('fc-back-label');
+
+            if (fcDirection === 'yi-en') {
+                frontText.textContent = card.yiddish;
+                frontText.className = 'text-5xl sm:text-6xl font-bold text-slate-900 yiddish-text leading-relaxed';
+                frontSub.classList.add('hidden');
+
+                backLabel.textContent = 'English Translation';
+                backText.textContent = card.english;
+                backText.className = 'text-3xl sm:text-4xl font-bold tracking-tight';
+                if (card.note) {
+                    backSub.textContent = card.note;
+                    backSub.classList.remove('hidden');
+                } else {
+                    backSub.classList.add('hidden');
+                }
+            } else {
+                frontText.textContent = card.english;
+                frontText.className = 'text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight';
+                if (card.note) {
+                    frontSub.textContent = card.note;
+                    frontSub.className = 'text-base text-slate-400 mt-2 yiddish-sans';
+                    frontSub.classList.remove('hidden');
+                } else {
+                    frontSub.classList.add('hidden');
+                }
+
+                backLabel.textContent = 'Yiddish';
+                backText.textContent = card.yiddish;
+                backText.className = 'text-5xl sm:text-6xl font-bold yiddish-text leading-relaxed';
+                backSub.classList.add('hidden');
+            }
+        }
+
+        function flipCard() {
+            if (fcDeck.length === 0) return;
+            fcFlipped = !fcFlipped;
+            document.getElementById('fc-card-inner').classList.toggle('rotate-y-180', fcFlipped);
+        }
+
+        function nextCard() {
+            if (fcDeck.length === 0) return;
+            fcIndex = (fcIndex + 1) % fcDeck.length;
+            fcFlipped = false;
+            renderFlashcard();
+        }
+
+        function prevCard() {
+            if (fcDeck.length === 0) return;
+            fcIndex = (fcIndex - 1 + fcDeck.length) % fcDeck.length;
+            fcFlipped = false;
+            renderFlashcard();
+        }
+
+        function gradeCurrentCard(isMastered) {
+            if (fcDeck.length === 0) return;
+            const card = fcDeck[fcIndex];
+            const target = words.find(w => w.id === card.id);
+            if (target) target.mastered = isMastered;
+            saveWords();
+            showToast(isMastered ? 'Marked as Mastered!' : 'Kept in Still Learning', isMastered ? 'success' : 'info');
+            nextCard();
+        }
+
+        // ==================== PRACTICE QUIZ ====================
+        function startQuiz(missedOnly = false) {
+            const pool = missedOnly && quizMissed.length > 0 ? [...quizMissed] : [...words];
+            if (pool.length === 0) return;
+
+            // Shuffle pool
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+
+            quizQuestions = missedOnly ? pool : pool.slice(0, Math.min(12, pool.length));
+            quizIndex = 0;
+            quizScore = 0;
+            quizMissed = [];
+            quizAnswered = false;
+
+            document.getElementById('quiz-active').classList.remove('hidden');
+            document.getElementById('quiz-summary').classList.add('hidden');
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            quizAnswered = false;
+            const q = quizQuestions[quizIndex];
+            document.getElementById('quiz-score-badge').textContent = `Score: ${quizScore} / ${quizIndex}`;
+            document.getElementById('quiz-progress-text').textContent = `Question ${quizIndex + 1} of ${quizQuestions.length}`;
+            document.getElementById('quiz-cat-text').textContent = q.category;
+            document.getElementById('quiz-progress-bar').style.width = `${((quizIndex + 1) / quizQuestions.length) * 100}%`;
+
+            const prompt = document.getElementById('quiz-prompt');
+            const sub = document.getElementById('quiz-prompt-sub');
+            if (quizDirection === 'yi-en') {
+                prompt.textContent = q.yiddish;
+                prompt.className = 'text-4xl sm:text-5xl font-bold text-slate-900 yiddish-text';
+                sub.classList.add('hidden');
+            } else {
+                prompt.textContent = q.english;
+                prompt.className = 'text-3xl sm:text-4xl font-bold text-slate-900';
+                if (q.note) {
+                    sub.textContent = q.note;
+                    sub.className = 'text-sm text-slate-400 mt-2 yiddish-sans';
+                    sub.classList.remove('hidden');
+                } else {
+                    sub.classList.add('hidden');
+                }
+            }
+
+            // Build 4 options
+            let options = [q];
+            const others = words.filter(w => w.id !== q.id);
+            while (options.length < 4 && others.length > 0) {
+                const idx = Math.floor(Math.random() * others.length);
+                options.push(others.splice(idx, 1)[0]);
+            }
+            options.sort(() => Math.random() - 0.5);
+
+            const container = document.getElementById('quiz-options');
+            container.innerHTML = '';
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-opt w-full p-4 text-left rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 font-medium text-slate-800 transition-all';
+                if (quizDirection === 'yi-en') {
+                    btn.innerHTML = `<span>${opt.english}</span>${opt.note ? `<span class="block text-xs text-slate-400 yiddish-sans mt-0.5">${opt.note}</span>` : ''}`;
+                } else {
+                    btn.innerHTML = `<span class="text-2xl yiddish-text font-bold block text-center">${opt.yiddish}</span>`;
+                }
+                btn.onclick = () => selectQuizAnswer(opt, q, btn);
+                container.appendChild(btn);
+            });
+
+            document.getElementById('quiz-feedback').classList.add('hidden');
+        }
+
+        function selectQuizAnswer(selected, correct, btn) {
+            if (quizAnswered) return;
+            quizAnswered = true;
+            const isCorrect = selected.id === correct.id;
+            const allBtns = document.querySelectorAll('.quiz-opt');
+            allBtns.forEach(b => b.disabled = true);
+
+            const feedback = document.getElementById('quiz-feedback');
+            const feedbackText = document.getElementById('quiz-feedback-text');
+
+            if (isCorrect) {
+                quizScore++;
+                btn.classList.replace('border-slate-200', 'border-teal-500');
+                btn.classList.add('bg-teal-50', 'text-teal-900');
+                feedback.className = 'mt-5 p-4 rounded-xl text-sm font-medium flex items-center justify-between bg-teal-50 text-teal-800 border border-teal-200';
+                feedbackText.textContent = 'Correct! Great job.';
+            } else {
+                quizMissed.push(correct);
+                btn.classList.replace('border-slate-200', 'border-rose-500');
+                btn.classList.add('bg-rose-50', 'text-rose-900');
+                feedback.className = 'mt-5 p-4 rounded-xl text-sm font-medium flex items-center justify-between bg-rose-50 text-rose-800 border border-rose-200';
+                const ans = quizDirection === 'yi-en' ? correct.english : correct.yiddish;
+                feedbackText.textContent = `Not quite. Answer: ${ans}`;
+            }
+            document.getElementById('quiz-score-badge').textContent = `Score: ${quizScore} / ${quizIndex + 1}`;
+            feedback.classList.remove('hidden');
+        }
+
+        function nextQuizQuestion() {
+            quizIndex++;
+            if (quizIndex >= quizQuestions.length) {
+                document.getElementById('quiz-active').classList.add('hidden');
+                document.getElementById('quiz-summary').classList.remove('hidden');
+                const pct = Math.round((quizScore / quizQuestions.length) * 100);
+                document.getElementById('quiz-summary-text').textContent = `You scored ${quizScore} out of ${quizQuestions.length} (${pct}%).`;
+                document.getElementById('quiz-retake-missed-btn').classList.toggle('hidden', quizMissed.length === 0);
+            } else {
+                renderQuizQuestion();
+            }
+        }
+
+        // ==================== MATCH GAME ====================
+        function startMatchGame() {
+            clearInterval(matchInterval);
+            matchSeconds = 0;
+            matchMoves = 0;
+            selectedYiddish = null;
+            selectedEnglish = null;
+            matchedIds.clear();
+
+            document.getElementById('match-timer').textContent = '0:00';
+            document.getElementById('match-moves').textContent = '0 moves';
+            document.getElementById('match-board').classList.remove('hidden');
+            document.getElementById('match-complete').classList.add('hidden');
+
+            const shuffled = [...words].sort(() => Math.random() - 0.5);
+            matchPairs = shuffled.slice(0, Math.min(6, shuffled.length));
+
+            const yiCol = document.getElementById('match-col-yiddish');
+            const enCol = document.getElementById('match-col-english');
+            yiCol.innerHTML = '';
+            enCol.innerHTML = '';
+
+            const yiItems = [...matchPairs].sort(() => Math.random() - 0.5);
+            const enItems = [...matchPairs].sort(() => Math.random() - 0.5);
+
+            yiItems.forEach(item => {
+                const btn = document.createElement('button');
+                btn.dataset.id = item.id;
+                btn.className = 'match-yi w-full py-4 px-4 rounded-2xl bg-white border-2 border-slate-200 hover:border-indigo-400 text-2xl sm:text-3xl font-bold text-slate-900 yiddish-text shadow-xs transition-all';
+                btn.textContent = item.yiddish;
+                btn.onclick = () => handleMatchClick('yi', item.id, btn);
+                yiCol.appendChild(btn);
+            });
+
+            enItems.forEach(item => {
+                const btn = document.createElement('button');
+                btn.dataset.id = item.id;
+                btn.className = 'match-en w-full py-4 px-4 rounded-2xl bg-white border-2 border-slate-200 hover:border-indigo-400 text-sm sm:text-base font-semibold text-slate-800 shadow-xs transition-all flex flex-col items-center justify-center min-h-[70px]';
+                btn.innerHTML = `<span>${item.english}</span>${item.note ? `<span class="text-xs text-slate-400 font-normal yiddish-sans mt-0.5">${item.note}</span>` : ''}`;
+                btn.onclick = () => handleMatchClick('en', item.id, btn);
+                enCol.appendChild(btn);
+            });
+
+            matchInterval = setInterval(() => {
+                matchSeconds++;
+                const m = Math.floor(matchSeconds / 60);
+                const s = String(matchSeconds % 60).padStart(2, '0');
+                document.getElementById('match-timer').textContent = `${m}:${s}`;
+            }, 1000);
+        }
+
+        function handleMatchClick(type, id, btn) {
+            if (matchedIds.has(id)) return;
+            if (type === 'yi') {
+                document.querySelectorAll('.match-yi').forEach(b => b.classList.remove('border-indigo-600', 'bg-indigo-50'));
+                selectedYiddish = { id, btn };
+                btn.classList.add('border-indigo-600', 'bg-indigo-50');
+            } else {
+                document.querySelectorAll('.match-en').forEach(b => b.classList.remove('border-indigo-600', 'bg-indigo-50'));
+                selectedEnglish = { id, btn };
+                btn.classList.add('border-indigo-600', 'bg-indigo-50');
+            }
+
+            if (selectedYiddish && selectedEnglish) {
+                matchMoves++;
+                document.getElementById('match-moves').textContent = `${matchMoves} moves`;
+                if (selectedYiddish.id === selectedEnglish.id) {
+                    const yiBtn = selectedYiddish.btn;
+                    const enBtn = selectedEnglish.btn;
+                    matchedIds.add(id);
+                    [yiBtn, enBtn].forEach(b => {
+                        b.className += ' border-teal-500 bg-teal-50 text-teal-700 opacity-50 animate-match pointer-events-none';
+                    });
+                    selectedYiddish = null;
+                    selectedEnglish = null;
+                    if (matchedIds.size === matchPairs.length) {
+                        clearInterval(matchInterval);
+                        setTimeout(() => {
+                            document.getElementById('match-board').classList.add('hidden');
+                            document.getElementById('match-complete').classList.remove('hidden');
+                            const time = document.getElementById('match-timer').textContent;
+                            document.getElementById('match-complete-stats').textContent = `Finished in ${time} with ${matchMoves} moves!`;
+                        }, 350);
+                    }
+                } else {
+                    const yiBtn = selectedYiddish.btn;
+                    const enBtn = selectedEnglish.btn;
+                    [yiBtn, enBtn].forEach(b => b.classList.add('border-rose-400', 'bg-rose-50'));
+                    selectedYiddish = null;
+                    selectedEnglish = null;
+                    setTimeout(() => {
+                        [yiBtn, enBtn].forEach(b => b.classList.remove('border-indigo-600', 'bg-indigo-50', 'border-rose-400', 'bg-rose-50'));
+                    }, 400);
+                }
+            }
+        }
+
+        // ==================== WORD LIST & EDITOR ====================
+        function renderWordList() {
+            const q = document.getElementById('list-search').value.trim().toLowerCase();
+            const tbody = document.getElementById('word-table-body');
+            const filtered = words.filter(w =>
+                w.yiddish.includes(q) ||
+                w.english.toLowerCase().includes(q) ||
+                (w.note && w.note.includes(q)) ||
+                w.category.toLowerCase().includes(q)
+            );
+
+            tbody.innerHTML = filtered.map(w => `
+                <tr class="hover:bg-slate-50/80 transition">
+                    <td class="py-3 px-4">
+                        <span class="yiddish-text text-xl font-bold text-slate-900">${w.yiddish}</span>
+                    </td>
+                    <td class="py-3 px-4 font-medium text-slate-800">
+                        ${w.english}
+                        ${w.note ? `<span class="block text-xs text-slate-400 yiddish-sans">${w.note}</span>` : ''}
+                    </td>
+                    <td class="py-3 px-4 hidden sm:table-cell">
+                        <span class="text-xs px-2.5 py-1 rounded-full ${w.category === 'Hebrew-Yiddish Terms' ? 'bg-purple-50 text-purple-700' : 'bg-slate-100 text-slate-600'} font-medium">${w.category}</span>
+                    </td>
+                    <td class="py-3 px-4">
+                        <button onclick="toggleMastered(${w.id})" class="text-xs font-semibold px-2.5 py-1 rounded-full transition ${w.mastered ? 'bg-teal-50 text-teal-700 hover:bg-teal-100' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'}">
+                            ${w.mastered ? 'Mastered' : 'Learning'}
+                        </button>
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <button onclick="openWordModal(${w.id})" class="p-1.5 text-slate-400 hover:text-indigo-600 transition" title="Edit">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteWord(${w.id})" class="p-1.5 text-slate-400 hover:text-rose-600 transition" title="Delete">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            document.getElementById('list-count-label').textContent = `Showing ${filtered.length} of ${words.length} words`;
+            lucide.createIcons();
+        }
+
+        function toggleMastered(id) {
+            const w = words.find(item => item.id === id);
+            if (!w) return;
+            w.mastered = !w.mastered;
+            saveWords();
+            renderWordList();
+        }
+
+        function openWordModal(id = null) {
+            const modal = document.getElementById('word-modal');
+            const title = document.getElementById('modal-title');
+            if (id) {
+                const w = words.find(item => item.id === id);
+                if (!w) return;
+                title.textContent = 'Edit Word / Phrase';
+                document.getElementById('edit-word-id').value = w.id;
+                document.getElementById('input-yiddish').value = w.yiddish;
+                document.getElementById('input-english').value = w.english;
+                document.getElementById('input-note').value = w.note || '';
+                document.getElementById('input-category').value = w.category;
+            } else {
+                title.textContent = 'Add Word / Phrase';
+                document.getElementById('word-form').reset();
+                document.getElementById('edit-word-id').value = '';
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeWordModal() {
+            document.getElementById('word-modal').classList.add('hidden');
+        }
+
+        function saveWordForm(e) {
+            e.preventDefault();
+            const idVal = document.getElementById('edit-word-id').value;
+            const yiddish = document.getElementById('input-yiddish').value.trim();
+            const english = document.getElementById('input-english').value.trim();
+            const note = document.getElementById('input-note').value.trim();
+            const category = document.getElementById('input-category').value;
+
+            if (idVal) {
+                const w = words.find(item => item.id === Number(idVal));
+                if (w) {
+                    w.yiddish = yiddish;
+                    w.english = english;
+                    w.note = note;
+                    w.category = category;
+                    showToast('Word updated!', 'success');
+                }
+            } else {
+                const newId = words.length ? Math.max(...words.map(w => w.id)) + 1 : 1;
+                words.push({ id: newId, yiddish, english, note, category, mastered: false });
+                showToast('Word added!', 'success');
+            }
+            saveWords();
+            renderWordList();
+            closeWordModal();
+        }
+
+        function deleteWord(id) {
+            words = words.filter(w => w.id !== id);
+            saveWords();
+            renderWordList();
+            showToast('Word removed');
+        }
+
+        function openBulkModal() {
+            document.getElementById('bulk-textarea').value = '';
+            document.getElementById('bulk-modal').classList.remove('hidden');
+        }
+
+        function closeBulkModal() {
+            document.getElementById('bulk-modal').classList.add('hidden');
+        }
+
+        function processBulkAdd() {
+            const raw = document.getElementById('bulk-textarea').value.trim();
+            const category = document.getElementById('bulk-category').value;
+            if (!raw) return;
+
+            const lines = raw.split('\n');
+            let added = 0;
+            let nextId = words.length ? Math.max(...words.map(w => w.id)) + 1 : 1;
+
+            lines.forEach(line => {
+                const parts = line.split(/\s*[-—–]\s*/);
+                if (parts.length >= 2) {
+                    const yiddish = parts[0].trim();
+                    const english = parts.slice(1).join(' - ').trim();
+                    if (yiddish && english) {
+                        words.push({ id: nextId++, yiddish, english, note: '', category, mastered: false });
+                        added++;
+                    }
+                }
+            });
+
+            if (added > 0) {
+                saveWords();
+                renderWordList();
+                closeBulkModal();
+                showToast(`Imported ${added} new words!`, 'success');
+            } else {
+                showToast('No valid lines found. Use: Yiddish - English', 'error');
+            }
+        }
+
+        function resetToDefaults() {
+            words = JSON.parse(JSON.stringify(DEFAULT_WORDS));
+            saveWords();
+            renderWordList();
+            applyFlashcardFilter();
+            showToast('Reset to original 42 words', 'info');
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
